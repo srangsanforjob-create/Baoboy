@@ -33,6 +33,7 @@ const ST = {
   order: 'order', ออเดอร์: 'order', ออเดอ: 'order',
   done: 'done', เสร็จ: 'done', ส่งแล้ว: 'done', จัดส่ง: 'done',
   paid: 'paid', จ่ายแล้ว: 'paid', ชำระ: 'paid', ชำระแล้ว: 'paid',
+  bill: 'delivery',
 };
 
 function lev(a, b) {
@@ -57,7 +58,7 @@ function sim(q, t) {
 
 // ฟังก์ชันจับคู่สินค้า (รองรับตัวย่อ M, P, J, T, GALF, GALR, CO, COTWO, CO2, ICE และคำว่า support/แถม แบบไม่สนตัวพิมพ์เล็กใหญ่)
 function match(raw) {
-  let cleanRaw = raw.toLowerCase().trim();
+  let cleanRaw = String(raw || '').toLowerCase().trim();
   let isSupport = false;
 
   if (cleanRaw.startsWith('support') || cleanRaw.startsWith('sup') || cleanRaw.startsWith('แถม')) {
@@ -84,7 +85,9 @@ function match(raw) {
   const code = codeMap[r];
   if (code !== undefined) return { pid: code, c: [], isSupport };
 
-  const qs = r.split(/\s+/);
+  const qs = r.split(/\s+/).filter(Boolean);
+  if (!qs.length) return { pid: null, c: [], isSupport };
+
   const sc = PT.map((ts, i) => [i, qs.reduce((a, q) => a + Math.max(...ts.map((t) => sim(q, t))), 0) / qs.length])
     .filter((x) => x[1] >= 0.5).sort((a, b) => b[1] - a[1]);
 
@@ -95,6 +98,7 @@ function match(raw) {
 
 // ฟังก์ชันแยกข้อความออเดอร์ (รองรับทั้งรูปแบบวันเดี่ยว และรูปแบบ วว/ดด/ปป เช่น 15/11/26)
 function parse(text) {
+  if (typeof text !== 'string') return null;
   const toks = text.trim().split(/\s+/).filter(Boolean);
   if (toks.length === 0) return null;
 
