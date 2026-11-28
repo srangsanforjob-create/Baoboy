@@ -31,7 +31,7 @@ const P = [
   ['Standless Counter', 'install', 'sct counter เคาน์เตอร์ สแตนเลส'],
   ['Standless Table', 'install', 'table โต๊ะ สแตนเลส'],
 
-  // POSM (สื่อส่งเสริมการขาย) — หมวด posm (16..25)
+  // POSM (สื่อส่งเสริมการขาย) — หมวด posm (16..26)
   ['A-Stand', 'posm', 'ast a-stand astand เอสแตนด์'],
   ['LED Signage A2 แนวตั้ง', 'posm', 'leda2v a2 แนวตั้ง led a2'],
   ['LED Signage A2 แนวนอน', 'posm', 'leda2l a2 แนวนอน led a2'],
@@ -42,8 +42,9 @@ const P = [
   ['อะคริลิกตั้งโต๊ะ A5', 'posm', 'acla5 a5 อะคริลิก a5'],
   ['อะคริลิกตั้งโต๊ะ A6', 'posm', 'acla6 a6 อะคริลิก a6'],
   ['ตัวหนีบเมนู / Menu Holder', 'posm', 'mhd menu holder ตัวหนีบเมนู เมนูโฮลเดอร์'],
+  ['Standee', 'posm', 'std standee สแตนดี้'],
 
-  // OtherALC (เครื่องดื่ม ALC อื่นๆ) (26..35)
+  // OtherALC (เครื่องดื่ม ALC อื่นๆ) (27..36)
   ['Galaxy แบน 350ml', 'otheralc', 'galf galaxy แบน 350ml กาแลคซี่'],
   ['Galaxy กลม 700ml', 'otheralc', 'galr galaxy กลม 700ml กาแลคซี่'],
   ['Tendo 360ml', 'otheralc', 'tend3 tendo 360ml เท็นโด เทนโด'],
@@ -55,7 +56,7 @@ const P = [
   ['Soju เกรปฟรุ๊ต', 'otheralc', 'sojf soju เกรปฟรุ๊ต โซจู'],
   ['Soju สตรอเบอรี่', 'otheralc', 'sojs soju สตรอเบอรี่ โซจู'],
 
-  // Bottle/Cans Beer (36..44)
+  // Bottle/Cans Beer (37..45)
   ['CARABAO LAGER bottle 620ml', 'b', 'lb carabao lager bottle 620ml ลาเกอร์ ขวด'],
   ['CARABAO DUNKEL bottle 620ml', 'b', 'db carabao dunkel bottle 620ml ดังเคล ขวด'],
   ['CARABAO LAGER can 490ml', 'b', 'lc carabao lager can 490ml ลาเกอร์ กระป๋อง'],
@@ -127,29 +128,31 @@ const CODE_MAP = {
   a6: 24,
   mhd: 25,
   menuholder: 25,
+  std: 26,
+  standee: 26,
 
   // OtherALC
-  galf: 26,
-  galr: 27,
-  tend3: 28,
-  tend7: 29,
-  kach: 30,
-  sojy: 31,
-  sojp: 32,
-  sojg: 33,
-  sojf: 34,
-  sojs: 35,
+  galf: 27,
+  galr: 28,
+  tend3: 29,
+  tend7: 30,
+  kach: 31,
+  sojy: 32,
+  sojp: 33,
+  sojg: 34,
+  sojf: 35,
+  sojs: 36,
 
   // Bottle/Cans Beer
-  lb: 36,
-  db: 37,
-  lc: 38,
-  dc: 39,
-  wc: 40,
-  rc: 41,
-  ipac: 42,
-  ptyb: 43,
-  ptyc: 44,
+  lb: 37,
+  db: 38,
+  lc: 39,
+  dc: 40,
+  wc: 41,
+  rc: 42,
+  ipac: 43,
+  ptyb: 44,
+  ptyc: 45,
 };
 
 function lev(a, b) {
