@@ -467,7 +467,7 @@ function buildRowsFromMap(title, color, totalsObj, totalCount = null, totalLabel
   return rows;
 }
 
-// 2. การ์ดสรุปยอดรายเดือน (แยกหมวดชัดเจน + ปุ่มดูสรุปรวมสะสมวางถัดจากสรุปรายเดือนทันที)
+// 2. การ์ดสรุปยอดรายเดือน (แยกหมวดชัดเจน + รวบรวมต้นทุน Amenity รายเดือน + ปุ่มดูสรุปรวมสะสมวางถัดจากสรุปรายเดือนทันที)
 function monthsMessage(monthList) {
   const safeList = Array.isArray(monthList) && monthList.length > 0 ? monthList.slice(0, 10) : [['', []]];
 
@@ -489,6 +489,7 @@ function monthsMessage(monthList) {
 
     const amenityTotals = {};
     let amenityTotal = 0;
+    let amenityMonthCost = 0;
 
     const installTotals = {};
     let installTotal = 0;
@@ -539,6 +540,11 @@ function monthsMessage(monthList) {
           } else if (cat === 'amenity') {
             amenityTotals[i.pid] = (amenityTotals[i.pid] || 0) + safeQty;
             amenityTotal += safeQty;
+
+            const unitCost = AMENITY_UNIT_COSTS[Number(i.pid)];
+            if (typeof unitCost === 'number') {
+              amenityMonthCost += safeQty * unitCost;
+            }
           } else if (cat === 'install') {
             installTotals[i.pid] = (installTotals[i.pid] || 0) + safeQty;
             installTotal += safeQty;
@@ -674,6 +680,66 @@ function monthsMessage(monthList) {
     }
 
     const monthTitle = formatMonthFull(ym);
+    const amenityEntries = Object.entries(amenityTotals);
+    const amenityCostRows = [];
+    if (amenityEntries.length > 0 || amenityTotal > 0 || amenityMonthCost > 0) {
+      amenityCostRows.push(
+        {
+          type: 'box',
+          layout: 'horizontal',
+          margin: 'xs',
+          contents: [
+            {
+              type: 'text',
+              text: '💰 ต้นทุน Amenity เดือนนี้:',
+              size: 'xs',
+              weight: 'bold',
+              color: '#1D4ED8',
+              flex: 3
+            },
+            {
+              type: 'text',
+              text: formatMoney(amenityMonthCost),
+              size: 'xs',
+              weight: 'bold',
+              color: '#1D4ED8',
+              align: 'end',
+              flex: 2
+            }
+          ]
+        },
+        ...amenityEntries
+          .filter(([pid]) => typeof AMENITY_UNIT_COSTS[Number(pid)] === 'number')
+          .map(([pid, qty]) => {
+            const itemName = safeText(P[pid] && P[pid][0], 'สินค้า');
+            const unitCost = AMENITY_UNIT_COSTS[Number(pid)];
+            return {
+              type: 'box',
+              layout: 'horizontal',
+              margin: 'xs',
+              contents: [
+                {
+                  type: 'text',
+                  text: `  ↳ ต้นทุน ${itemName} (${unitCost.toLocaleString('en-US')}฿/หน่วย)`,
+                  size: 'xs',
+                  color: '#475569',
+                  wrap: true,
+                  flex: 3
+                },
+                {
+                  type: 'text',
+                  text: `${(qty * unitCost).toLocaleString('en-US')} ฿`,
+                  size: 'xs',
+                  weight: 'bold',
+                  color: '#1D4ED8',
+                  align: 'end',
+                  flex: 2
+                }
+              ]
+            };
+          })
+      );
+    }
 
     // วางปุ่มดูสรุปรวมสะสมไว้ถัดจากส่วนสรุปรายเดือนทันที (ใน body) เพื่อไม่ให้ต้องเลื่อนผ่านพื้นที่ว่างท้ายการ์ด
     const summaryContents = [
@@ -693,6 +759,7 @@ function monthsMessage(monthList) {
       ...buildRowsFromMap('🍾 2. เบียร์ขวด/กระป๋อง:', '#15803D', bottleTotals, bottleTotal, 'รวมขวด/กระป๋อง:'),
       ...buildRowsFromMap('🥃 3. เครื่องดื่ม ALC อื่นๆ (OtherALC):', '#B45309', otherAlcTotals, otherAlcTotal, 'รวม OtherALC:'),
       ...buildRowsFromMap('🍻 4. เบิก Amenity เดือนนี้:', '#2563EB', amenityTotals, amenityTotal, 'รวม Amenity เดือนนี้:'),
+      ...amenityCostRows,
       ...buildRowsFromMap('🛠️ 5. อุปกรณ์ติดตั้ง (Install):', '#0F766E', installTotals, installTotal, 'รวม Install:'),
       ...buildRowsFromMap('🪧 6. สื่อส่งเสริมการขาย (POSM):', '#7C3AED', posmTotals, posmTotal, 'รวม POSM:'),
       ...buildRowsFromMap('🎁 7. ของแถม / Support:', '#D97706', supportTotals, supportTotal, 'รวมของแถม:'),
