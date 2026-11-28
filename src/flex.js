@@ -11,6 +11,19 @@ const thaiMonthsShort = [
   'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
 ];
 
+// ต้นทุนต่อหน่วยของสินค้าหมวด Amenity (อิง index ใน catalog.js)
+const AMENITY_UNIT_COSTS = {
+  12: 36,   // Mug 0.3L = 36 บาท
+  13: 46,   // Pine / Pint 0.5L = 46 บาท
+  14: 70,   // Jug 1L = 70 บาท
+  15: 1800, // Tower 3L = 1800 บาท
+};
+
+function formatMoney(num) {
+  const n = Number(num) || 0;
+  return `${n.toLocaleString('en-US')} บาท`;
+}
+
 function safeLabel(str, fallback = 'ตกลง') {
   const clean = String(str ?? '').replace(/\s+/g, ' ').trim() || fallback;
   return Array.from(clean).slice(0, 20).join('') || fallback;
@@ -265,9 +278,76 @@ function confirmMessage(order, pendingId) {
   };
 }
 
-// 2. การ์ดสรุปยอดรายเดือน (เพิ่มยอดรวมเบียร์สด L, R, D แยกในสินค้าปกติ + แยกยอด Install / POSM + ยอดรวม Amenity)
-function monthsMessage(monthList) {
+// คำนวณยอดสะสมข้ามทุกเดือน (ไม่แยกเดือน):
+// 1) ยอดซื้อสะสมรวม (ทุกสินค้าที่สั่งซื้อปกติ ไม่รวมของแถม)
+// 2) ยอดเบิก Amenity สะสม + ต้นทุนรวม Amenity
+function computeCumulativeStats(allOrders) {
+  const purchaseTotals = {};
+  let purchaseTotalQty = 0;
+  let purchaseDraftQty = 0;
+
+  const amenityTotals = {};
+  let amenityTotalQty = 0;
+  let amenityTotalCost = 0;
+
+  if (!Array.isArray(allOrders)) {
+    return {
+      purchaseTotals,
+      purchaseTotalQty,
+      purchaseDraftQty,
+      amenityTotals,
+      amenityTotalQty,
+      amenityTotalCost
+    };
+  }
+
+  allOrders.forEach((o) => {
+    const oItems = Array.isArray(o && o.items) ? o.items : [];
+    oItems.forEach((i) => {
+      const hasProd = i.pid !== null && i.pid !== undefined && Array.isArray(P[i.pid]);
+      if (!hasProd || i.isSupport) return;
+
+      const cat = P[i.pid][1];
+      const qty = Number(i.q);
+      const safeQty = Number.isFinite(qty) && qty > 0 ? qty : 1;
+
+      if (cat === 'amenity') {
+        amenityTotals[i.pid] = (amenityTotals[i.pid] || 0) + safeQty;
+        amenityTotalQty += safeQty;
+
+        const unitCost = AMENITY_UNIT_COSTS[Number(i.pid)];
+        if (typeof unitCost === 'number') {
+          amenityTotalCost += safeQty * unitCost;
+        }
+      } else {
+        purchaseTotals[i.pid] = (purchaseTotals[i.pid] || 0) + safeQty;
+        purchaseTotalQty += safeQty;
+        if (cat === 'd') {
+          purchaseDraftQty += safeQty;
+        }
+      }
+    });
+  });
+
+  return {
+    purchaseTotals,
+    purchaseTotalQty,
+    purchaseDraftQty,
+    amenityTotals,
+    amenityTotalQty,
+    amenityTotalCost
+  };
+}
+
+// 2. การ์ดสรุปยอดรายเดือน + ยอดซื้อสะสมทุกเดือน + ยอด Amenity สะสมและต้นทุนรวม
+function monthsMessage(monthList, allOrders = null) {
   const safeList = Array.isArray(monthList) && monthList.length > 0 ? monthList.slice(0, 10) : [['', []]];
+
+  const sourceOrdersForCumulative = Array.isArray(allOrders)
+    ? allOrders
+    : safeList.flatMap(([, orders]) => (Array.isArray(orders) ? orders : []));
+
+  const cumulative = computeCumulativeStats(sourceOrdersForCumulative);
 
   const bubbles = safeList.map(([ym, orders]) => {
     const statusMap = {
@@ -277,12 +357,10 @@ function monthsMessage(monthList) {
     };
 
     const normalTotals = {};
-    const amenityTotals = {};
     const installTotals = {};
     const posmTotals = {};
     const supportTotals = {};
     let draftTotal = 0;
-    let amenityTotal = 0;
 
     const orderBoxes = [];
     if (!Array.isArray(orders) || orders.length === 0) {
@@ -311,8 +389,7 @@ function monthsMessage(monthList) {
             if (i.isSupport) {
               supportTotals[i.pid] = (supportTotals[i.pid] || 0) + safeQty;
             } else if (cat === 'amenity') {
-              amenityTotals[i.pid] = (amenityTotals[i.pid] || 0) + safeQty;
-              amenityTotal += safeQty;
+              // สะสมข้ามทุกเดือนผ่าน computeCumulativeStats
             } else if (cat === 'install') {
               installTotals[i.pid] = (installTotals[i.pid] || 0) + safeQty;
             } else if (cat === 'posm') {
@@ -520,6 +597,203 @@ function monthsMessage(monthList) {
       return boxContents;
     };
 
+    const buildCumulativePurchaseSummary = () => {
+      const entries = Object.entries(cumulative.purchaseTotals);
+      if (entries.length === 0 && cumulative.purchaseTotalQty === 0) {
+        return [];
+      }
+
+      const boxContents = [
+        {
+          type: 'text',
+          text: '🛒 ยอดซื้อสะสม (ทุกเดือน):',
+          weight: 'bold',
+          size: 'xs',
+          color: '#0F172A',
+          margin: 'md'
+        },
+        {
+          type: 'box',
+          layout: 'horizontal',
+          margin: 'xs',
+          contents: [
+            {
+              type: 'text',
+              text: 'ยอดซื้อสะสมรวม:',
+              size: 'xs',
+              weight: 'bold',
+              color: '#0F172A',
+              flex: 4
+            },
+            {
+              type: 'text',
+              text: `${cumulative.purchaseTotalQty}`,
+              size: 'xs',
+              weight: 'bold',
+              color: '#0F172A',
+              align: 'end',
+              flex: 1
+            }
+          ]
+        }
+      ];
+
+      if (cumulative.purchaseDraftQty > 0) {
+        boxContents.push({
+          type: 'box',
+          layout: 'horizontal',
+          margin: 'xs',
+          contents: [
+            {
+              type: 'text',
+              text: '🍺 เบียร์สดสะสม (L, R, D):',
+              size: 'xs',
+              weight: 'bold',
+              color: '#0284C7',
+              flex: 4
+            },
+            {
+              type: 'text',
+              text: `${cumulative.purchaseDraftQty}`,
+              size: 'xs',
+              weight: 'bold',
+              color: '#0284C7',
+              align: 'end',
+              flex: 1
+            }
+          ]
+        });
+      }
+
+      entries.forEach(([pid, qty]) => {
+        const itemName = safeText(P[pid] && P[pid][0], 'สินค้า');
+        boxContents.push({
+          type: 'box',
+          layout: 'horizontal',
+          margin: 'xs',
+          contents: [
+            {
+              type: 'text',
+              text: itemName,
+              size: 'xs',
+              color: '#334155',
+              flex: 4
+            },
+            {
+              type: 'text',
+              text: `${qty}`,
+              size: 'xs',
+              weight: 'bold',
+              color: '#0F172A',
+              align: 'end',
+              flex: 1
+            }
+          ]
+        });
+      });
+
+      return boxContents;
+    };
+
+    const buildCumulativeAmenitySummary = () => {
+      const entries = Object.entries(cumulative.amenityTotals);
+      if (entries.length === 0 && cumulative.amenityTotalQty === 0 && cumulative.amenityTotalCost === 0) {
+        return [];
+      }
+
+      const boxContents = [
+        {
+          type: 'text',
+          text: '🍺 ยอดเบิก Amenity (สะสมทุกเดือน):',
+          weight: 'bold',
+          size: 'xs',
+          color: '#2563EB',
+          margin: 'md'
+        },
+        {
+          type: 'box',
+          layout: 'horizontal',
+          margin: 'xs',
+          contents: [
+            {
+              type: 'text',
+              text: 'ยอดรวม Amenity สะสม:',
+              size: 'xs',
+              weight: 'bold',
+              color: '#2563EB',
+              flex: 4
+            },
+            {
+              type: 'text',
+              text: `${cumulative.amenityTotalQty}`,
+              size: 'xs',
+              weight: 'bold',
+              color: '#2563EB',
+              align: 'end',
+              flex: 1
+            }
+          ]
+        },
+        {
+          type: 'box',
+          layout: 'horizontal',
+          margin: 'xs',
+          contents: [
+            {
+              type: 'text',
+              text: '💰 ต้นทุน Amenity รวม:',
+              size: 'xs',
+              weight: 'bold',
+              color: '#1D4ED8',
+              flex: 3
+            },
+            {
+              type: 'text',
+              text: formatMoney(cumulative.amenityTotalCost),
+              size: 'xs',
+              weight: 'bold',
+              color: '#1D4ED8',
+              align: 'end',
+              flex: 2
+            }
+          ]
+        }
+      ];
+
+      entries.forEach(([pid, qty]) => {
+        const itemName = safeText(P[pid] && P[pid][0], 'สินค้า');
+        const unitCost = AMENITY_UNIT_COSTS[Number(pid)];
+        const lineCostText = typeof unitCost === 'number' ? ` (${(qty * unitCost).toLocaleString('en-US')} ฿)` : '';
+
+        boxContents.push({
+          type: 'box',
+          layout: 'horizontal',
+          margin: 'xs',
+          contents: [
+            {
+              type: 'text',
+              text: safeText(`${itemName}${lineCostText}`, itemName),
+              size: 'xs',
+              color: '#334155',
+              wrap: true,
+              flex: 4
+            },
+            {
+              type: 'text',
+              text: `${qty}`,
+              size: 'xs',
+              weight: 'bold',
+              color: '#0F172A',
+              align: 'end',
+              flex: 1
+            }
+          ]
+        });
+      });
+
+      return boxContents;
+    };
+
     const buildNormalCategorySummary = () => {
       const entries = Object.entries(normalTotals);
       if (entries.length === 0 && draftTotal === 0) return [];
@@ -527,7 +801,7 @@ function monthsMessage(monthList) {
       const boxContents = [
         {
           type: 'text',
-          text: '📦 สินค้าปกติ:',
+          text: '📦 สินค้าปกติ (เดือนนี้):',
           weight: 'bold',
           size: 'xs',
           color: '#0F172A',
@@ -599,14 +873,15 @@ function monthsMessage(monthList) {
       },
       {
         type: 'text',
-        text: '📊 ยอดรวมประจำเดือน',
+        text: '📊 สรุปยอดและยอดสะสม',
         weight: 'bold',
         size: 'sm',
         color: '#0F172A',
         margin: 'md'
       },
+      ...buildCumulativePurchaseSummary(),
       ...buildNormalCategorySummary(),
-      ...buildCategorySummary('🍺 ยอดเบิก Amenity:', '#2563EB', amenityTotals, amenityTotal, 'ยอดรวม Amenity:'),
+      ...buildCumulativeAmenitySummary(),
       ...buildCategorySummary('🛠️ ยอดติดตั้ง (Install):', '#0F766E', installTotals),
       ...buildCategorySummary('🪧 ยอดสื่อ POSM:', '#7C3AED', posmTotals),
       ...buildCategorySummary('🎁 ยอด Support (ของแถม):', '#D97706', supportTotals)
