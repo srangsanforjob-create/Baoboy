@@ -1069,7 +1069,7 @@ function codesMessage() {
     {
       title: `🪧 ${CATS.posm || 'POSM'}`,
       color: '#7C3AED',
-      body: '• AST / A-Stand / AStand → A-Stand\n• LEDA2V / A2 แนวตั้ง → LED Signage A2 แนวตั้ง\n• LEDA2L / A2 แนวนอน → LED Signage A2 แนวนอน\n• LEDA3V / A3 แนวตั้ง → LED Signage A3 แนวตั้ง\n• LEDA3L / A3 แนวนอน → LED Signage A3 แนวนอน\n• LEDA4V / A4 แนวตั้ง → LED Signage A4 แนวตั้ง\n• LEDA4L / A4 แนวนอน → LED Signage A4 แนวนอน\n• ACLA5 / A5 → อะคริลิกตั้งโต๊ะ A5\n• ACLA6 / A6 → อะคริลิกตั้งโต๊ะ A6\n• MHD / Menu Holder → ตัวหนีบเมนู / Menu Holder'
+      body: '• AST / A-Stand / AStand → A-Stand\n• LEDA2V / A2 แนวตั้ง → LED Signage A2 แนวตั้ง\n• LEDA2L / A2 แนวนอน → LED Signage A2 แนวนอน\n• LEDA3V / A3 แนวตั้ง → LED Signage A3 แนวตั้ง\n• LEDA3L / A3 แนวนอน → LED Signage A3 แนวนอน\n• LEDA4V / A4 แนวตั้ง → LED Signage A4 แนวตั้ง\n• LEDA4L / A4 แนวนอน → LED Signage A4 แนวนอน\n• ACLA5 / A5 → อะคริลิกตั้งโต๊ะ A5\n• ACLA6 / A6 → อะคริลิกตั้งโต๊ะ A6\n• MHD / Menu Holder → ตัวหนีบเมนู / Menu Holder\n• STD → Standee'
     },
     {
       title: `🥃 ${CATS.otheralc || 'OtherALC'}`,
