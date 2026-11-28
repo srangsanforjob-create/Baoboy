@@ -5,7 +5,7 @@ const { createClient } = require('@supabase/supabase-js');
 const db = require('./src/db');
 const { parse } = require('./src/catalog');
 const { resolveMonth, addMonths, mlabel } = require('./src/months');
-const { monthsMessage, confirmMessage } = require('./src/flex');
+const { monthsMessage, confirmMessage, helpMessage, codesMessage } = require('./src/flex');
 
 const config = {
   channelAccessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN,
@@ -159,6 +159,14 @@ async function onText(ev) {
     const rawText = ev.message.text.trim();
     const chat = chatOf(ev.source);
 
+    // ตรวจสอบคำสั่งคู่มือ / รหัสสินค้า
+    if (/^(?:คู่มือ|help|วิธีใช้|คำสั่ง)$/i.test(rawText)) {
+      return reply(ev.replyToken, [helpMessage()]);
+    }
+    if (/^(?:รหัสสินค้า|รหัส|codes?)$/i.test(rawText)) {
+      return reply(ev.replyToken, [codesMessage()]);
+    }
+
     // ตรวจสอบคำสั่งสรุป
     const m = rawText.match(/^(?:สรุป\s*|(?:summary|sum)\b\s*)(.*)$/i);
     if (m) return onSummary(ev, chat, m[1].trim());
@@ -235,6 +243,14 @@ async function onPostback(ev) {
     const chat = chatOf(ev.source);
     const d = new URLSearchParams(ev.postback.data);
     const a = d.get('a');
+
+    if (a === 'help') {
+      return reply(ev.replyToken, [helpMessage()]);
+    }
+
+    if (a === 'codes') {
+      return reply(ev.replyToken, [codesMessage()]);
+    }
 
     if (a === 'status') {
       const o = await db.updateOrderStatus(chat, +d.get('o'), d.get('s'));
