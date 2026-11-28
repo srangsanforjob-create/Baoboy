@@ -75,6 +75,83 @@ const ST = {
   bill: 'delivery',
 };
 
+const CODE_MAP = {
+  // Draft Beer (d)
+  l: 0,
+  r: 1,
+  d: 2,
+
+  // Amenity
+  m: 3,
+  mug: 3,
+  แก้ว: 3,
+  p: 4,
+  pint: 4,
+  j: 5,
+  jug: 5,
+  เหยือก: 5,
+  t: 6,
+  tower: 6,
+  ทาวเวอร์: 6,
+  co: 7,
+  co2: 7,
+  ice: 8,
+  coast: 9,
+  coaster: 9,
+
+  // Install
+  h40l: 10,
+  hoshizaki40: 10,
+  h90: 11,
+  hoshizaki90: 11,
+  h120: 12,
+  hoshizaki120: 12,
+  celli: 13,
+  sct: 14,
+  counter: 14,
+  table: 15,
+
+  // POSM
+  ast: 16,
+  'a-stand': 16,
+  astand: 16,
+  leda2v: 17,
+  leda2l: 18,
+  leda3v: 19,
+  leda3l: 20,
+  leda4v: 21,
+  leda4l: 22,
+  acla5: 23,
+  a5: 23,
+  acla6: 24,
+  a6: 24,
+  mhd: 25,
+  menuholder: 25,
+
+  // OtherALC
+  galf: 26,
+  galr: 27,
+  tend3: 28,
+  tend7: 29,
+  kach: 30,
+  sojy: 31,
+  sojp: 32,
+  sojg: 33,
+  sojf: 34,
+  sojs: 35,
+
+  // Bottle/Cans Beer
+  lb: 36,
+  db: 37,
+  lc: 38,
+  dc: 39,
+  wc: 40,
+  rc: 41,
+  ipac: 42,
+  ptyb: 43,
+  ptyc: 44,
+};
+
 function lev(a, b) {
   const m = [];
   for (let i = 0; i <= a.length; i++) m[i] = [i];
@@ -87,11 +164,11 @@ function lev(a, b) {
 
 function sim(q, t) {
   if (q === t) return 1;
-  if (q.length >= 2 && t.startsWith(q)) return 0.9;
-  if (q.length >= 3 && t.includes(q)) return 0.75;
+  if (q.length >= 3 && t.startsWith(q)) return 0.9;
+  if (q.length >= 4 && t.includes(q)) return 0.75;
   const d = lev(q, t);
-  if (q.length >= 4 && d <= 1) return 0.7;
-  if (q.length >= 6 && d <= 2) return 0.55;
+  if (q.length >= 5 && d <= 1) return 0.7;
+  if (q.length >= 7 && d <= 2) return 0.55;
   return 0;
 }
 
@@ -106,94 +183,26 @@ function match(raw) {
   }
 
   const r = cleanRaw;
-  const codeMap = {
-    // Draft Beer (d)
-    l: 0,
-    r: 1,
-    d: 2,
+  if (!r) return { pid: null, c: [], isSupport };
 
-    // Amenity
-    m: 3,
-    mug: 3,
-    แก้ว: 3,
-    p: 4,
-    pint: 4,
-    j: 5,
-    jug: 5,
-    เหยือก: 5,
-    t: 6,
-    tower: 6,
-    ทาวเวอร์: 6,
-    co: 7,
-    co2: 7,
-    ice: 8,
-    coast: 9,
-    coaster: 9,
-
-    // Install
-    h40l: 10,
-    hoshizaki40: 10,
-    h90: 11,
-    hoshizaki90: 11,
-    h120: 12,
-    hoshizaki120: 12,
-    celli: 13,
-    sct: 14,
-    counter: 14,
-    table: 15,
-
-    // POSM
-    ast: 16,
-    'a-stand': 16,
-    astand: 16,
-    leda2v: 17,
-    leda2l: 18,
-    leda3v: 19,
-    leda3l: 20,
-    leda4v: 21,
-    leda4l: 22,
-    acla5: 23,
-    a5: 23,
-    acla6: 24,
-    a6: 24,
-    mhd: 25,
-    menuholder: 25,
-
-    // OtherALC
-    galf: 26,
-    galr: 27,
-    tend3: 28,
-    tend7: 29,
-    kach: 30,
-    sojy: 31,
-    sojp: 32,
-    sojg: 33,
-    sojf: 34,
-    sojs: 35,
-
-    // Bottle/Cans Beer
-    lb: 36,
-    db: 37,
-    lc: 38,
-    dc: 39,
-    wc: 40,
-    rc: 41,
-    ipac: 42,
-    ptyb: 43,
-    ptyc: 44,
-  };
   const normalized = r.replace(/\s+/g, '');
-  const code = codeMap[r] !== undefined ? codeMap[r] : codeMap[normalized];
+  const code = CODE_MAP[r] !== undefined ? CODE_MAP[r] : CODE_MAP[normalized];
   if (code !== undefined) return { pid: code, c: [], isSupport };
 
   const qs = r.split(/\s+/).filter(Boolean);
   if (!qs.length) return { pid: null, c: [], isSupport };
 
-  const sc = PT.map((ts, i) => [i, qs.reduce((a, q) => a + Math.max(...ts.map((t) => sim(q, t))), 0) / qs.length])
-    .filter((x) => x[1] >= 0.5).sort((a, b) => b[1] - a[1]);
+  const sc = PT.map((ts, i) => [
+    i,
+    qs.reduce((a, q) => a + Math.max(...ts.map((t) => sim(q, t))), 0) / qs.length,
+  ])
+    .filter((x) => x[1] >= 0.55)
+    .sort((a, b) => b[1] - a[1]);
 
   if (!sc.length) return { pid: null, c: [], isSupport };
-  if (sc[0][1] >= 0.9 && (sc.length === 1 || sc[1][1] < sc[0][1] - 0.15)) return { pid: sc[0][0], c: [], isSupport };
+  if (sc[0][1] >= 0.9 && (sc.length === 1 || sc[1][1] < sc[0][1] - 0.15)) {
+    return { pid: sc[0][0], c: [], isSupport };
+  }
   return { pid: null, c: sc.slice(0, 5).map((x) => x[0]), isSupport };
 }
 
@@ -245,20 +254,44 @@ function parse(text) {
 
   const items = [];
   let q = [];
+  let supportPrefix = false;
+
+  const pushItem = (rawTokens, qty) => {
+    const joined = rawTokens.join(' ').trim();
+    if (!joined) return;
+    const finalRaw = supportPrefix ? `แถม ${joined}` : joined;
+    items.push({ raw: finalRaw, q: qty });
+    supportPrefix = false;
+  };
+
   for (const t of rest) {
-    const m = t.match(/^([A-Za-zก-๙.-]+?)(\d+)$/);
-    if (m) {
-      q.push(m[1]);
-      items.push({ raw: q.join(' '), q: +m[2] });
+    const tl = t.toLowerCase();
+    if (tl === 'แถม' || tl === 'support' || tl === 'sup') {
+      if (q.length) {
+        pushItem(q, 1);
+        q = [];
+      }
+      supportPrefix = true;
+      continue;
+    }
+
+    const isKnownCode = Boolean(CODE_MAP[tl] !== undefined || CODE_MAP[tl.replace(/\s+/g, '')] !== undefined);
+    const attachedQtyMatch = !isKnownCode && t.match(/^([A-Za-zก-๙.-]+?)(\d+)$/);
+
+    if (attachedQtyMatch) {
+      q.push(attachedQtyMatch[1]);
+      pushItem(q, +attachedQtyMatch[2]);
       q = [];
-    } else if (/^\d+$/.test(t) && q.length) {
-      items.push({ raw: q.join(' '), q: +t });
-      q = [];
+    } else if (/^\d+$/.test(t)) {
+      if (q.length) {
+        pushItem(q, +t);
+        q = [];
+      }
     } else {
       q.push(t);
     }
   }
-  if (q.length) items.push({ raw: q.join(' '), q: 1 });
+  if (q.length) pushItem(q, 1);
   if (!items.length) return null;
 
   items.forEach((it) => {
