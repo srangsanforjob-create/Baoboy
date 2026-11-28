@@ -11,12 +11,10 @@ const thaiMonthsShort = [
   'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
 ];
 
-// ต้นทุนต่อหน่วยของสินค้าหมวด Amenity (อิง index ใน catalog.js)
+// ต้นทุนต่อหน่วยของสินค้าหมวด Amenity (อิง index ใน catalog.js ชุดใหม่)
 const AMENITY_UNIT_COSTS = {
-  12: 36,   // Mug 0.3L = 36 บาท
-  13: 46,   // Pine / Pint 0.5L = 46 บาท
-  14: 70,   // Jug 1L = 70 บาท
-  15: 1800, // Tower 3L = 1800 บาท
+  3: 36, // แก้ว (Mug) = 36 บาท
+  4: 46, // แก้ว (Pint) = 46 บาท
 };
 
 function formatMoney(num) {
@@ -932,4 +930,247 @@ function monthsMessage(monthList, allOrders = null) {
   };
 }
 
-module.exports = { monthsMessage, confirmMessage };
+// 3. การ์ดคู่มือการใช้งาน
+function helpMessage() {
+  return {
+    type: 'flex',
+    altText: 'คู่มือการใช้งานบอท',
+    contents: {
+      type: 'bubble',
+      header: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#0F172A',
+        paddingAll: 'md',
+        contents: [
+          {
+            type: 'text',
+            text: '📖 คู่มือการใช้งานบอท',
+            color: '#93C5FD',
+            size: 'xs',
+            weight: 'bold'
+          },
+          {
+            type: 'text',
+            text: 'Baoboy Order & Summary',
+            color: '#FFFFFF',
+            size: 'lg',
+            weight: 'bold',
+            margin: 'xs'
+          }
+        ]
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        contents: [
+          {
+            type: 'text',
+            text: '📝 การบันทึกออเดอร์',
+            size: 'sm',
+            weight: 'bold',
+            color: '#0F172A'
+          },
+          {
+            type: 'text',
+            text: '• พิมพ์: <วัน> <รหัส/ชื่อสินค้า> <จำนวน>\n  เช่น: 28 L 5 M 3\n• ระบุวันที่แบบ วว/ดด/ปป ได้:\n  เช่น: 15/11/26 R 2 bill\n• ของแถม: พิมพ์ แถม หรือ support นำหน้า\n  เช่น: แถม R 2\n• สถานะ: order / bill (รอชำระ) / paid',
+            size: 'xs',
+            color: '#334155',
+            wrap: true,
+            margin: 'xs'
+          },
+          {
+            type: 'separator',
+            margin: 'md'
+          },
+          {
+            type: 'text',
+            text: '📊 การดูสรุปยอด',
+            size: 'sm',
+            weight: 'bold',
+            color: '#0F172A',
+            margin: 'md'
+          },
+          {
+            type: 'text',
+            text: '• สรุป (ยอดซื้อสะสม + Amenity สะสมทุกเดือน)\n• สรุป พ.ย. หรือ สรุป Nov (ดูเฉพาะเดือน)',
+            size: 'xs',
+            color: '#334155',
+            wrap: true,
+            margin: 'xs'
+          }
+        ]
+      },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        spacing: 'sm',
+        contents: [
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#2563EB',
+            height: 'sm',
+            action: {
+              type: 'postback',
+              label: safeLabel('📋 ดูรหัสสินค้าทั้งหมด'),
+              data: 'a=codes'
+            }
+          },
+          {
+            type: 'box',
+            layout: 'horizontal',
+            spacing: 'sm',
+            contents: [
+              {
+                type: 'button',
+                style: 'secondary',
+                height: 'sm',
+                action: {
+                  type: 'message',
+                  label: safeLabel('ดูสรุปยอดทั้งหมด'),
+                  text: 'สรุป'
+                }
+              },
+              {
+                type: 'button',
+                style: 'secondary',
+                height: 'sm',
+                action: {
+                  type: 'message',
+                  label: safeLabel('ดูสรุปเดือนนี้'),
+                  text: 'สรุป เดือนนี้'
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  };
+}
+
+// 4. การ์ดรหัสสินค้าทั้งหมด
+function codesMessage() {
+  const sections = [
+    {
+      title: `🍺 ${CATS.d || 'Draft Beer'}`,
+      color: '#0284C7',
+      body: '• L → GTD LAGER 20L\n• R → GTD ROSE 20L\n• D → GTD DUNKEL'
+    },
+    {
+      title: `🍻 ${CATS.amenity || 'Amenity'}`,
+      color: '#2563EB',
+      body: '• M / Mug / แก้ว → แก้ว (Mug) [36฿]\n• P / Pint → แก้ว (Pint) [46฿]\n• J / Jug / เหยือก → เหยือก (Jug)\n• T / Tower / ทาวเวอร์ → ทาวเวอร์ (Tower)\n• CO / CO2 → CO2 | ICE → ถังน้ำแข็ง\n• Coast → ที่รองแก้ว'
+    },
+    {
+      title: `🛠️ ${CATS.install || 'Install'}`,
+      color: '#0F766E',
+      body: '• H40L / Hoshizaki 40 → Hoshizaki 40L\n• H90 / Hoshizaki 90 → Hoshizaki 90L\n• H120 / Hoshizaki 120 → Hoshizaki 120L\n• Celli → Celli\n• SCT / Counter → Standless Counter\n• Table → Standless Table'
+    },
+    {
+      title: `🪧 ${CATS.posm || 'POSM'}`,
+      color: '#7C3AED',
+      body: '• AST / A-Stand / AStand → A-Stand\n• LEDA2V / A2 แนวตั้ง → LED Signage A2 แนวตั้ง\n• LEDA2L / A2 แนวนอน → LED Signage A2 แนวนอน\n• LEDA3V / A3 แนวตั้ง → LED Signage A3 แนวตั้ง\n• LEDA3L / A3 แนวนอน → LED Signage A3 แนวนอน\n• LEDA4V / A4 แนวตั้ง → LED Signage A4 แนวตั้ง\n• LEDA4L / A4 แนวนอน → LED Signage A4 แนวนอน\n• ACLA5 / A5 → อะคริลิกตั้งโต๊ะ A5\n• ACLA6 / A6 → อะคริลิกตั้งโต๊ะ A6\n• MHD / Menu Holder → ตัวหนีบเมนู / Menu Holder'
+    },
+    {
+      title: `🥃 ${CATS.otheralc || 'OtherALC'}`,
+      color: '#B45309',
+      body: '• GALF → Galaxy แบน 350ml\n• GALR → Galaxy กลม 700ml\n• TEND3 → Tendo 360ml | TEND7 → Tendo 700ml\n• KACH → Kacha 375ml\n• SOJY → Soju โยเกิร์ต | SOJP → Soju พีช\n• SOJG → Soju องุ่น | SOJF → Soju เกรปฟรุ๊ต\n• SOJS → Soju สตรอเบอรี่'
+    },
+    {
+      title: `🍾 ${CATS.b || 'Bottle/Cans Beer'}`,
+      color: '#15803D',
+      body: '• LB → CARABAO LAGER bottle 620ml\n• DB → CARABAO DUNKEL bottle 620ml\n• LC → CARABAO LAGER can 490ml\n• DC → CARABAO DUNKEL can 490ml\n• WC → TAWANDANG WEIZEN can 490ml\n• RC → TAWANDANG ROSE can 490ml\n• IPAC → TAWANDANG IPA can 490ml\n• PTYB → PATTAYA 320ml / PHUKET 320ml\n• PTYC → PATTAYA 490ml / PHUKET 490ml'
+    }
+  ];
+
+  const bodyContents = [];
+  sections.forEach((sec, idx) => {
+    if (idx > 0) {
+      bodyContents.push({ type: 'separator', margin: 'md' });
+    }
+    bodyContents.push({
+      type: 'text',
+      text: safeText(sec.title),
+      size: 'xs',
+      weight: 'bold',
+      color: sec.color,
+      margin: idx === 0 ? 'none' : 'md'
+    });
+    bodyContents.push({
+      type: 'text',
+      text: safeText(sec.body),
+      size: 'xs',
+      color: '#334155',
+      wrap: true,
+      margin: 'xs'
+    });
+  });
+
+  return {
+    type: 'flex',
+    altText: 'รหัสสินค้าทั้งหมด',
+    contents: {
+      type: 'bubble',
+      header: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#14532D',
+        paddingAll: 'md',
+        contents: [
+          {
+            type: 'text',
+            text: '📋 รหัสสินค้าทั้งหมด',
+            color: '#BBF7D0',
+            size: 'xs',
+            weight: 'bold'
+          },
+          {
+            type: 'text',
+            text: 'รายการรหัสย่อและชื่อสินค้า',
+            color: '#FFFFFF',
+            size: 'lg',
+            weight: 'bold',
+            margin: 'xs'
+          }
+        ]
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        contents: bodyContents
+      },
+      footer: {
+        type: 'box',
+        layout: 'horizontal',
+        spacing: 'sm',
+        contents: [
+          {
+            type: 'button',
+            style: 'secondary',
+            height: 'sm',
+            action: {
+              type: 'postback',
+              label: safeLabel('◀ กลับหน้าคู่มือ'),
+              data: 'a=help'
+            }
+          },
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#1DB446',
+            height: 'sm',
+            action: {
+              type: 'message',
+              label: safeLabel('ดูสรุปยอดทั้งหมด'),
+              text: 'สรุป'
+            }
+          }
+        ]
+      }
+    }
+  };
+}
+
+module.exports = { monthsMessage, confirmMessage, helpMessage, codesMessage };
