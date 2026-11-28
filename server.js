@@ -34,7 +34,7 @@ const bkk = () =>
 
 const todayYm = () => bkk().slice(0, 7);
 
-// ปรับปรุง ymFor: ให้บันทึกเข้าเดือนปัจจุบัน (todayYm) เป็นหลัก เพื่อให้ออเดอร์ย้อนหลังในเดือนเดียวกันแสดงผลครบถ้วน ไม่ถูกปัดไปเดือนหน้า
+// บันทึกเข้าเดือนปัจจุบัน (todayYm) เป็นหลัก เพื่อให้ออเดอร์ย้อนหลังในเดือนเดียวกันแสดงผลครบถ้วน ไม่ถูกปัดไปเดือนหน้า
 const ymFor = () => todayYm();
 
 const chatOf = (s) => s.groupId || s.roomId || s.userId;
@@ -120,21 +120,32 @@ async function deletePendingDb(chat, id) {
 }
 
 async function monthMsg(chat, ym) {
-  return monthsMessage([[ym, await db.listOrders(chat, ym)]]);
+  const [orders, allOrders] = await Promise.all([
+    db.listOrders(chat, ym),
+    typeof db.listAllOrders === 'function' ? db.listAllOrders(chat) : Promise.resolve(null),
+  ]);
+  return monthsMessage([[ym, orders]], allOrders);
 }
 
 async function onSummary(ev, chat, rest) {
   try {
     const yms = typeof db.monthsWithData === 'function' ? await db.monthsWithData(chat) : [];
+    const allOrders = typeof db.listAllOrders === 'function' ? await db.listAllOrders(chat) : null;
+
     if (!rest) {
       if (!yms || !yms.length) return reply(ev.replyToken, [text('ยังไม่มีออเดอร์')]);
       const list = [];
       for (const ym of yms.slice(-12)) list.push([ym, await db.listOrders(chat, ym)]);
-      return reply(ev.replyToken, [monthsMessage(list)]);
+      return reply(ev.replyToken, [monthsMessage(list, allOrders)]);
     }
+
     const r = resolveMonth(rest, todayYm(), yms);
-    if (r.kind === 'ok') return reply(ev.replyToken, [await monthMsg(chat, r.ym)]);
+    if (r.kind === 'ok') {
+      const orders = await db.listOrders(chat, r.ym);
+      return reply(ev.replyToken, [monthsMessage([[r.ym, orders]], allOrders)]);
+    }
     if (r.kind === 'ask') return reply(ev.replyToken, [text('หมายถึงสรุปของเดือนไหนครับ?', r.options.map(ymQuick))]);
+
     const recent = (yms.length ? yms : [todayYm()]).slice(-4).map(ymQuick);
     return reply(ev.replyToken, [text('ไม่แน่ใจว่าเดือนไหน ลองพิมพ์เช่น สรุป Nov / สรุป พ.ย. / สรุป เดือนหน้า', recent)]);
   } catch (err) {
