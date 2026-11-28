@@ -12,15 +12,20 @@ const thaiMonthsShort = [
 ];
 
 function formatMonthFull(ym) {
-  if (!ym) return '';
-  const [y, m] = ym.split('-');
-  return `${thaiMonthsFull[parseInt(m, 10)]} ${y}`;
+  if (!ym) return 'ไม่ระบุเดือน';
+  const [y, m] = String(ym).split('-');
+  const mIdx = parseInt(m, 10);
+  const mName = thaiMonthsFull[mIdx] || m || '';
+  return `${mName} ${y || ''}`.trim();
 }
 
 function formatMonthShort(ym) {
-  if (!ym) return '';
-  const [y, m] = ym.split('-');
-  return `${thaiMonthsShort[parseInt(m, 10)]} ${y.slice(-2)}`;
+  if (!ym) return 'เดือนนี้';
+  const [y, m] = String(ym).split('-');
+  const mIdx = parseInt(m, 10);
+  const mName = thaiMonthsShort[mIdx] || m || '';
+  const shortY = y ? String(y).slice(-2) : '';
+  return `${mName} ${shortY}`.trim().slice(0, 20) || 'เดือน';
 }
 
 // 1. การ์ดยืนยันออเดอร์ + ตัวเลือกเดือน/ปี
@@ -31,10 +36,11 @@ function confirmMessage(order, pendingId) {
     currentYm,
     addMonths(currentYm, 1),
     addMonths(currentYm, 2)
-  ];
+  ].filter(Boolean);
 
   const quickMonthButtons = quickMonths.map((ym) => {
     const isSelected = ym === currentYm;
+    const label = formatMonthShort(ym) || 'เดือน';
     return {
       type: 'button',
       style: isSelected ? 'primary' : 'secondary',
@@ -42,15 +48,21 @@ function confirmMessage(order, pendingId) {
       height: 'sm',
       action: {
         type: 'postback',
-        label: formatMonthShort(ym),
+        label,
         data: `a=setym&p=${pendingId}&ym=${ym}`
       }
     };
   });
 
   const itemRows = [];
-  order.items.forEach((item, idx) => {
-    const prodName = item.pid !== null ? P[item.pid][0] : `❓ "${item.raw}" (เลือกสินค้า)`;
+  const orderItems = Array.isArray(order.items) ? order.items : [];
+
+  orderItems.forEach((item, idx) => {
+    const hasValidPid = item.pid !== null && item.pid !== undefined && Array.isArray(P[item.pid]);
+    const rawLabel = String(item.raw || 'ไม่ระบุ').trim() || 'ไม่ระบุ';
+    const prodName = hasValidPid ? P[item.pid][0] : `❓ "${rawLabel}" (เลือกสินค้า)`;
+    const qtyText = `x${item.q || 1}`;
+
     itemRows.push({
       type: 'box',
       layout: 'horizontal',
@@ -60,14 +72,14 @@ function confirmMessage(order, pendingId) {
           type: 'text',
           text: `${prodName}${item.isSupport ? ' [แถม]' : ''}`,
           size: 'sm',
-          color: item.pid !== null ? '#1E293B' : '#DC2626',
-          weight: item.pid !== null ? 'regular' : 'bold',
+          color: hasValidPid ? '#1E293B' : '#DC2626',
+          weight: hasValidPid ? 'regular' : 'bold',
           flex: 4,
           wrap: true
         },
         {
           type: 'text',
-          text: `x${item.q}`,
+          text: qtyText,
           size: 'sm',
           color: '#475569',
           weight: 'bold',
@@ -77,30 +89,52 @@ function confirmMessage(order, pendingId) {
       ]
     });
 
-    if (item.pid === null && item.c && item.c.length > 0) {
-      const choiceButtons = item.c.slice(0, 3).map((cid) => ({
-        type: 'button',
-        style: 'secondary',
-        height: 'sm',
-        margin: 'xs',
-        action: {
-          type: 'postback',
-          label: P[cid][0].slice(0, 20),
-          data: `a=pick&p=${pendingId}&i=${idx}&c=${cid}`
-        }
-      }));
-      itemRows.push({
-        type: 'box',
-        layout: 'vertical',
-        margin: 'xs',
-        contents: choiceButtons
-      });
+    if (!hasValidPid && Array.isArray(item.c) && item.c.length > 0) {
+      const choiceButtons = item.c
+        .slice(0, 3)
+        .filter((cid) => cid !== null && cid !== undefined && Array.isArray(P[cid]) && P[cid][0])
+        .map((cid) => {
+          const btnLabel = String(P[cid][0]).trim().slice(0, 20) || 'เลือกสินค้า';
+          return {
+            type: 'button',
+            style: 'secondary',
+            height: 'sm',
+            margin: 'xs',
+            action: {
+              type: 'postback',
+              label: btnLabel,
+              data: `a=pick&p=${pendingId}&i=${idx}&c=${cid}`
+            }
+          };
+        });
+
+      if (choiceButtons.length > 0) {
+        itemRows.push({
+          type: 'box',
+          layout: 'vertical',
+          margin: 'xs',
+          contents: choiceButtons
+        });
+      }
     }
   });
 
+  if (itemRows.length === 0) {
+    itemRows.push({
+      type: 'text',
+      text: 'ไม่มีรายการสินค้า',
+      size: 'sm',
+      color: '#64748B',
+      margin: 'sm'
+    });
+  }
+
+  const monthFullText = formatMonthFull(currentYm) || 'เดือนปัจจุบัน';
+  const dayText = order.day || '-';
+
   return {
     type: 'flex',
-    altText: `ยืนยันออเดอร์วันที่ ${order.day} (${formatMonthFull(currentYm)})`,
+    altText: `ยืนยันออเดอร์วันที่ ${dayText} (${monthFullText})`.slice(0, 400),
     contents: {
       type: 'bubble',
       header: {
@@ -118,7 +152,7 @@ function confirmMessage(order, pendingId) {
           },
           {
             type: 'text',
-            text: `วันที่ ${order.day} ${formatMonthFull(currentYm)}`,
+            text: `วันที่ ${dayText} ${monthFullText}`,
             color: '#FFFFFF',
             size: 'lg',
             weight: 'bold',
@@ -157,13 +191,17 @@ function confirmMessage(order, pendingId) {
               }
             ]
           },
-          {
-            type: 'box',
-            layout: 'horizontal',
-            spacing: 'xs',
-            margin: 'sm',
-            contents: quickMonthButtons
-          },
+          ...(quickMonthButtons.length > 0
+            ? [
+                {
+                  type: 'box',
+                  layout: 'horizontal',
+                  spacing: 'xs',
+                  margin: 'sm',
+                  contents: quickMonthButtons
+                }
+              ]
+            : []),
           {
             type: 'separator',
             margin: 'md'
@@ -211,7 +249,9 @@ function confirmMessage(order, pendingId) {
 
 // 2. การ์ดสรุปยอดรายเดือน (เพิ่มยอดรวมเบียร์สด L, R, D แยกในสินค้าปกติ + แยกยอด Install / POSM + ยอดรวม Amenity)
 function monthsMessage(monthList) {
-  const bubbles = monthList.map(([ym, orders]) => {
+  const safeList = Array.isArray(monthList) && monthList.length > 0 ? monthList : [['', []]];
+
+  const bubbles = safeList.map(([ym, orders]) => {
     const statusMap = {
       order: { label: 'รอจัดส่ง', color: '#D97706' },
       delivery: { label: 'รอชำระ', color: '#DC2626' },
@@ -223,11 +263,11 @@ function monthsMessage(monthList) {
     const installTotals = {};
     const posmTotals = {};
     const supportTotals = {};
-    let draftTotal = 0; // ตัวแปรเก็บผลรวมเบียร์สด (L, R, D)
-    let amenityTotal = 0; // ตัวแปรเก็บผลรวมหมวด Amenity (รวมแก้ว, เหยือก, ทาวเวอร์, CO2, ถังน้ำแข็งคาราบาว)
+    let draftTotal = 0;
+    let amenityTotal = 0;
 
     const orderBoxes = [];
-    if (!orders || orders.length === 0) {
+    if (!Array.isArray(orders) || orders.length === 0) {
       orderBoxes.push({
         type: 'text',
         text: 'ยังไม่มีรายการออเดอร์ในเดือนนี้',
@@ -238,33 +278,37 @@ function monthsMessage(monthList) {
       });
     } else {
       orders.forEach((o) => {
-        const st = statusMap[o.status] || { label: o.status, color: '#64748B' };
-        const itemsDesc = o.items
-          .map((i) => {
-            const prod = P[i.pid];
-            const name = prod ? prod[0] : 'สินค้า';
-            const cat = prod ? prod[1] : 'otheralc';
+        const st = statusMap[o.status] || { label: o.status || 'รอจัดส่ง', color: '#64748B' };
+        const oItems = Array.isArray(o.items) ? o.items : [];
 
-            if (i.pid !== null && prod) {
-              if (i.isSupport) {
-                supportTotals[i.pid] = (supportTotals[i.pid] || 0) + i.q;
-              } else if (cat === 'amenity') {
-                amenityTotals[i.pid] = (amenityTotals[i.pid] || 0) + i.q;
-                amenityTotal += i.q;
-              } else if (cat === 'install') {
-                installTotals[i.pid] = (installTotals[i.pid] || 0) + i.q;
-              } else if (cat === 'posm') {
-                posmTotals[i.pid] = (posmTotals[i.pid] || 0) + i.q;
-              } else {
-                normalTotals[i.pid] = (normalTotals[i.pid] || 0) + i.q;
-                if (cat === 'd') {
-                  draftTotal += i.q;
-                }
+        const lines = oItems.map((i) => {
+          const hasProd = i.pid !== null && i.pid !== undefined && Array.isArray(P[i.pid]);
+          const prod = hasProd ? P[i.pid] : null;
+          const name = prod && prod[0] ? String(prod[0]) : 'สินค้า';
+          const cat = prod && prod[1] ? prod[1] : 'otheralc';
+          const qty = Number(i.q) || 1;
+
+          if (hasProd) {
+            if (i.isSupport) {
+              supportTotals[i.pid] = (supportTotals[i.pid] || 0) + qty;
+            } else if (cat === 'amenity') {
+              amenityTotals[i.pid] = (amenityTotals[i.pid] || 0) + qty;
+              amenityTotal += qty;
+            } else if (cat === 'install') {
+              installTotals[i.pid] = (installTotals[i.pid] || 0) + qty;
+            } else if (cat === 'posm') {
+              posmTotals[i.pid] = (posmTotals[i.pid] || 0) + qty;
+            } else {
+              normalTotals[i.pid] = (normalTotals[i.pid] || 0) + qty;
+              if (cat === 'd') {
+                draftTotal += qty;
               }
             }
-            return `${name} x${i.q}${i.isSupport ? ' (แถม)' : ''}`;
-          })
-          .join('\n');
+          }
+          return `${name} x${qty}${i.isSupport ? ' (แถม)' : ''}`;
+        });
+
+        const itemsDesc = lines.join('\n').trim() || 'ไม่มีรายการสินค้า';
 
         orderBoxes.push({
           type: 'box',
@@ -280,7 +324,7 @@ function monthsMessage(monthList) {
               contents: [
                 {
                   type: 'text',
-                  text: `วันที่ ${o.day}`,
+                  text: `วันที่ ${o.day || '-'}`,
                   weight: 'bold',
                   size: 'sm',
                   color: '#0F172A',
@@ -405,6 +449,7 @@ function monthsMessage(monthList) {
       }
 
       entries.forEach(([pid, qty]) => {
+        const itemName = P[pid] && P[pid][0] ? String(P[pid][0]) : 'สินค้า';
         boxContents.push({
           type: 'box',
           layout: 'horizontal',
@@ -412,7 +457,7 @@ function monthsMessage(monthList) {
           contents: [
             {
               type: 'text',
-              text: P[pid] ? P[pid][0] : 'สินค้า',
+              text: itemName,
               size: 'xs',
               color: '#334155',
               flex: 4
@@ -476,6 +521,7 @@ function monthsMessage(monthList) {
       }
 
       entries.forEach(([pid, qty]) => {
+        const itemName = P[pid] && P[pid][0] ? String(P[pid][0]) : 'สินค้า';
         boxContents.push({
           type: 'box',
           layout: 'horizontal',
@@ -483,7 +529,7 @@ function monthsMessage(monthList) {
           contents: [
             {
               type: 'text',
-              text: P[pid] ? P[pid][0] : 'สินค้า',
+              text: itemName,
               size: 'xs',
               color: '#334155',
               flex: 4
@@ -524,6 +570,8 @@ function monthsMessage(monthList) {
       ...buildCategorySummary('🎁 ยอด Support (ของแถม):', '#D97706', supportTotals)
     ];
 
+    const monthTitle = formatMonthFull(ym) || 'สรุปเดือน';
+
     return {
       type: 'bubble',
       header: {
@@ -534,14 +582,14 @@ function monthsMessage(monthList) {
         contents: [
           {
             type: 'text',
-            text: `📊 สรุปออเดอร์ประจำเดือน`,
+            text: '📊 สรุปออเดอร์ประจำเดือน',
             color: '#DCFCE7',
             size: 'xs',
             weight: 'bold'
           },
           {
             type: 'text',
-            text: formatMonthFull(ym),
+            text: monthTitle,
             color: '#FFFFFF',
             size: 'lg',
             weight: 'bold',
