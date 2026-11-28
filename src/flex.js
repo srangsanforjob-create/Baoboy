@@ -373,7 +373,7 @@ function monthsMessage(monthList, allOrders = null) {
         margin: 'lg'
       });
     } else {
-      const maxOrdersPerBubble = 20;
+      const maxOrdersPerBubble = 15;
       const visibleOrders = orders.slice(0, maxOrdersPerBubble);
 
       orders.forEach((o) => {
