@@ -62,31 +62,36 @@ async function savePendingDb(chat, p) {
 }
 
 async function getPendingDb(chat, id) {
-  if (!id) return null;
+  if (!id) {
+    console.warn('getPendingDb called without id');
+    return null;
+  }
   try {
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('pending_orders')
-      .select('payload')
+      .select('id, chat_id, payload')
       .eq('id', String(id))
-      .eq('chat_id', chat)
       .maybeSingle();
-
-    // สำรองกรณี chat_id ไม่ตรงกันแต่มี id นี้อยู่จริง
-    if (!data && !error) {
-      const fallback = await supabase
-        .from('pending_orders')
-        .select('payload')
-        .eq('id', String(id))
-        .maybeSingle();
-      data = fallback.data;
-      error = fallback.error;
-    }
 
     if (error) {
       console.error('getPendingDb error:', error);
       return null;
     }
-    return data ? data.payload : null;
+
+    if (!data) {
+      console.warn('getPendingDb not found in DB:', { id: String(id), chat });
+      return null;
+    }
+
+    if (data.chat_id && chat && data.chat_id !== chat) {
+      console.warn('getPendingDb chat_id mismatch (still returning payload):', {
+        savedChat: data.chat_id,
+        currentChat: chat,
+        id: String(id),
+      });
+    }
+
+    return data.payload || null;
   } catch (err) {
     console.error('getPendingDb exception:', err);
     return null;
