@@ -32,6 +32,28 @@ async function listOrders(chat, ym) {
   }
 }
 
+// ดึงรายการออเดอร์ทั้งหมดของแชทข้ามทุกเดือน (สำหรับคำนวณยอดซื้อสะสมและ Amenity สะสม)
+async function listAllOrders(chat) {
+  try {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('chat_id', chat)
+      .order('ym', { ascending: true })
+      .order('day', { ascending: true })
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      console.error('listAllOrders error:', error);
+      return [];
+    }
+    return data || [];
+  } catch (err) {
+    console.error('listAllOrders exception:', err);
+    return [];
+  }
+}
+
 // ดึงรายการออเดอร์เดี่ยวตาม ID
 async function getOrder(chat, id) {
   try {
@@ -53,7 +75,7 @@ async function getOrder(chat, id) {
   }
 }
 
-// เปลี่ยนจากการ upsert (ทับข้อมูลเดิมในวันนั้น) เป็น insert ใหม่ทุกครั้ง เพื่อให้ข้อมูลย้อนหลังไม่หาย
+// บันทึกออเดอร์ใหม่ (insert) เพื่อเก็บประวัติย้อนหลัง
 async function upsertOrder(chat, orderData) {
   try {
     const { data, error } = await supabase
@@ -104,7 +126,6 @@ async function updateOrderStatus(chat, id, status) {
 // ลบออเดอร์
 async function deleteOrder(chat, id) {
   try {
-    // ดึงข้อมูลก่อนลบเพื่อเอาค่า ym ไปใช้แสดงผลสรุปต่อ
     const order = await getOrder(chat, id);
     if (!order) return null;
 
@@ -137,7 +158,7 @@ async function monthsWithData(chat) {
       console.error('monthsWithData error:', error);
       return [];
     }
-    const yms = [...new Set((data || []).map((x) => x.ym))].sort();
+    const yms = [...new Set((data || []).map((x) => x.ym).filter(Boolean))].sort();
     return yms;
   } catch (err) {
     console.error('monthsWithData exception:', err);
@@ -148,6 +169,7 @@ async function monthsWithData(chat) {
 module.exports = {
   init,
   listOrders,
+  listAllOrders,
   getOrder,
   upsertOrder,
   updateOrderStatus,
