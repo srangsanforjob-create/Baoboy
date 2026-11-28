@@ -1,31 +1,70 @@
 // สินค้า + การจับคำใกล้เคียง (รองรับพิมพ์เล็ก/ใหญ่ การเว้นวรรค และรูปแบบการพิมพ์ที่ยืดหยุ่น)
-const CATS = { d: 'เบียร์สด (ถัง)', b: 'เบียร์ขวด/กระป๋อง', amenity: 'ยอดเบิก Amenity สะสม', o: 'สินค้าอื่นๆ', support: 'Support' };
+const CATS = {
+  d: 'Draft Beer (เบียร์สด)',
+  amenity: 'Amenity (อุปกรณ์เสริม / CO2)',
+  install: 'Install (อุปกรณ์ติดตั้ง)',
+  posm: 'POSM (สื่อส่งเสริมการขาย)',
+  otheralc: 'OtherALC (เครื่องดื่ม ALC อื่นๆ)',
+  b: 'Bottle/Cans Beer',
+};
 
 const P = [
-  // เบียร์สด (0..2)
-  ['Lager สด', 'd', 'ลาเกอร์ draft'], ['Rose สด', 'd', 'โรเซ่ โรเซ draft'], ['Dunkel สด', 'd', 'ดังเคล ดันเคล draft'],
-  // เบียร์ขวด/กระป๋อง (3..11)
-  ['Lager ขวด 620ml', 'b', 'ลาเกอร์ bottle'], ['Dunkel ขวด 620ml', 'b', 'ดังเคล ดังเคล bottle'],
-  ['Lager กระป๋อง 490ml', 'b', 'ลาเกอร์ can'], ['Dunkel กระป๋อง 490ml', 'b', 'ดังเคล ดังเคล can'],
-  ['Weizen กระป๋อง 490ml', 'b', 'ไวเซ่น ไวเซน can'], ['Rose กระป๋อง 490ml', 'b', 'โรเซ่ โรเซ can'],
-  ['IPA กระป๋อง 490ml', 'b', 'ไอพีเอ can'], ['PATTAYA กระป๋อง 490ml', 'b', 'พัทยา can'], ['PHUKET กระป๋อง 490ml', 'b', 'ภูเก็ต can'],
-  // Amenity (12..15, 27..28)
-  ['Mug 0.3L', 'amenity', 'mug แก้ว มัค 0.3 m'],
-  ['Pine 0.5L', 'amenity', 'pine พายน์ 0.5 p'],
-  ['Jug 1L', 'amenity', 'jug เหยือก 1 j'],
-  ['Tower 3L', 'amenity', 'tower ทาวเวอร์ 3 t'],
-  // สินค้าอื่นๆ (16..26)
-  ['บรั่นดี Galaxy แบน 350ml', 'o', 'brandy galf กาแลคซี่ แบน flat'], ['บรั่นดี Galaxy กลม 700ml', 'o', 'brandy galr กาแลคซี่ กลม round'],
-  ['เหล้าบ๊วย Kacha 375ml', 'o', 'คาชา บ๊วย plum'],
-  ['Whisky TENDO 350ml', 'o', 'วิสกี้ เท็นโด เทนโด'], ['Whisky TENDO 700ml', 'o', 'วิสกี้ เท็นโด เทนโด'],
-  ['Whisky ร.ศ. 158 700ml', 'o', 'วิสกี้ รัตนโกสินทร์'],
-  ['Soju Taeyang โยเกิร์ต 360ml', 'o', 'โซจู แทยัง yogurt'], ['Soju Taeyang พีช 360ml', 'o', 'โซจู แทยัง peach'],
-  ['Soju Taeyang องุ่น 360ml', 'o', 'โซจู แทยัง grape'], ['Soju Taeyang สตรอเบอรี่ 360ml', 'o', 'โซจู แทยัง strawberry'],
-  ['Soju Taeyang เกรปฟรุ๊ต 360ml', 'o', 'โซจู แทยัง grapefruit'],
-  // CO2 ในหมวด amenity (index 27)
-  ['CO2', 'amenity', 'co cotwo co2 คาร์บอน'],
-  // ถังน้ำแข็งคาราบาว ในหมวด amenity (index 28)
-  ['ถังน้ำแข็งคาราบาว', 'amenity', 'ice ถังน้ำแข็ง คาราบาว'],
+  // Draft Beer (เบียร์สด) — หมวด d (0..2)
+  ['GTD LAGER 20L', 'd', 'l lager เบียร์สด ลาเกอร์ 20l'],
+  ['GTD ROSE 20L', 'd', 'r rose โรเซ่ โรเซ เบียร์สด 20l'],
+  ['GTD DUNKEL', 'd', 'd dunkel ดังเคล ดันเคล เบียร์สด'],
+
+  // Amenity (อุปกรณ์เสริม / CO2) — หมวด amenity (3..9)
+  ['แก้ว (Mug)', 'amenity', 'm mug แก้ว มัค'],
+  ['แก้ว (Pint)', 'amenity', 'p pint แก้ว พายน์ ไพน์'],
+  ['เหยือก (Jug)', 'amenity', 'j jug เหยือก'],
+  ['ทาวเวอร์ (Tower)', 'amenity', 't tower ทาวเวอร์'],
+  ['CO2', 'amenity', 'co co2 คาร์บอน'],
+  ['ถังน้ำแข็ง', 'amenity', 'ice ถังน้ำแข็ง น้ำแข็ง'],
+  ['ที่รองแก้ว', 'amenity', 'coast coaster ที่รองแก้ว'],
+
+  // Install (อุปกรณ์ติดตั้ง) — หมวด install (10..15)
+  ['Hoshizaki 40L', 'install', 'h40l hoshizaki 40 โฮชิซากิ 40'],
+  ['Hoshizaki 90L', 'install', 'h90 hoshizaki 90 โฮชิซากิ 90'],
+  ['Hoshizaki 120L', 'install', 'h120 hoshizaki 120 โฮชิซากิ 120'],
+  ['Celli', 'install', 'celli เซลลี่'],
+  ['Standless Counter', 'install', 'sct counter เคาน์เตอร์ สแตนเลส'],
+  ['Standless Table', 'install', 'table โต๊ะ สแตนเลส'],
+
+  // POSM (สื่อส่งเสริมการขาย) — หมวด posm (16..25)
+  ['A-Stand', 'posm', 'ast a-stand astand เอสแตนด์'],
+  ['LED Signage A2 แนวตั้ง', 'posm', 'leda2v a2 แนวตั้ง led a2'],
+  ['LED Signage A2 แนวนอน', 'posm', 'leda2l a2 แนวนอน led a2'],
+  ['LED Signage A3 แนวตั้ง', 'posm', 'leda3v a3 แนวตั้ง led a3'],
+  ['LED Signage A3 แนวนอน', 'posm', 'leda3l a3 แนวนอน led a3'],
+  ['LED Signage A4 แนวตั้ง', 'posm', 'leda4v a4 แนวตั้ง led a4'],
+  ['LED Signage A4 แนวนอน', 'posm', 'leda4l a4 แนวนอน led a4'],
+  ['อะคริลิกตั้งโต๊ะ A5', 'posm', 'acla5 a5 อะคริลิก a5'],
+  ['อะคริลิกตั้งโต๊ะ A6', 'posm', 'acla6 a6 อะคริลิก a6'],
+  ['ตัวหนีบเมนู / Menu Holder', 'posm', 'mhd menu holder ตัวหนีบเมนู เมนูโฮลเดอร์'],
+
+  // OtherALC (เครื่องดื่ม ALC อื่นๆ) (26..35)
+  ['Galaxy แบน 350ml', 'otheralc', 'galf galaxy แบน 350ml กาแลคซี่'],
+  ['Galaxy กลม 700ml', 'otheralc', 'galr galaxy กลม 700ml กาแลคซี่'],
+  ['Tendo 360ml', 'otheralc', 'tend3 tendo 360ml เท็นโด เทนโด'],
+  ['Tendo 700ml', 'otheralc', 'tend7 tendo 700ml เท็นโด เทนโด'],
+  ['Kacha 375ml', 'otheralc', 'kach kacha 375ml คาชา บ๊วย'],
+  ['Soju โยเกิร์ต', 'otheralc', 'sojy soju โยเกิร์ต โซจู'],
+  ['Soju พีช', 'otheralc', 'sojp soju พีช โซจู'],
+  ['Soju องุ่น', 'otheralc', 'sojg soju องุ่น โซจู'],
+  ['Soju เกรปฟรุ๊ต', 'otheralc', 'sojf soju เกรปฟรุ๊ต โซจู'],
+  ['Soju สตรอเบอรี่', 'otheralc', 'sojs soju สตรอเบอรี่ โซจู'],
+
+  // Bottle/Cans Beer (36..44)
+  ['CARABAO LAGER bottle 620ml', 'b', 'lb carabao lager bottle 620ml ลาเกอร์ ขวด'],
+  ['CARABAO DUNKEL bottle 620ml', 'b', 'db carabao dunkel bottle 620ml ดังเคล ขวด'],
+  ['CARABAO LAGER can 490ml', 'b', 'lc carabao lager can 490ml ลาเกอร์ กระป๋อง'],
+  ['CARABAO DUNKEL can 490ml', 'b', 'dc carabao dunkel can 490ml ดังเคล กระป๋อง'],
+  ['TAWANDANG WEIZEN can 490ml', 'b', 'wc tawandang weizen can 490ml ไวเซ่น กระป๋อง'],
+  ['TAWANDANG ROSE can 490ml', 'b', 'rc tawandang rose can 490ml โรเซ่ กระป๋อง'],
+  ['TAWANDANG IPA can 490ml', 'b', 'ipac tawandang ipa can 490ml ไอพีเอ กระป๋อง'],
+  ['PATTAYA 320ml / PHUKET 320ml', 'b', 'ptyb pattaya 320ml phuket 320ml พัทยา ภูเก็ต 320'],
+  ['PATTAYA 490ml / PHUKET 490ml', 'b', 'ptyc pattaya 490ml phuket 490ml พัทยา ภูเก็ต 490'],
 ];
 
 const PT = P.map((p) => (p[0] + ' ' + p[2]).toLowerCase().split(/\s+/));
@@ -56,7 +95,7 @@ function sim(q, t) {
   return 0;
 }
 
-// ฟังก์ชันจับคู่สินค้า (รองรับตัวย่อ M, P, J, T, GALF, GALR, CO, COTWO, CO2, ICE และคำว่า support/แถม แบบไม่สนตัวพิมพ์เล็กใหญ่)
+// ฟังก์ชันจับคู่สินค้า (รองรับรหัสย่อทุกหมวด และคำว่า support/แถม แบบไม่สนตัวพิมพ์เล็กใหญ่)
 function match(raw) {
   let cleanRaw = String(raw || '').toLowerCase().trim();
   let isSupport = false;
@@ -68,21 +107,83 @@ function match(raw) {
 
   const r = cleanRaw;
   const codeMap = {
+    // Draft Beer (d)
     l: 0,
     r: 1,
     d: 2,
-    m: 12,
-    p: 13,
-    j: 14,
-    t: 15,
-    galf: 16,
-    galr: 17,
-    co: 27,
-    cotwo: 27,
-    co2: 27,
-    ice: 28,
+
+    // Amenity
+    m: 3,
+    mug: 3,
+    แก้ว: 3,
+    p: 4,
+    pint: 4,
+    j: 5,
+    jug: 5,
+    เหยือก: 5,
+    t: 6,
+    tower: 6,
+    ทาวเวอร์: 6,
+    co: 7,
+    co2: 7,
+    ice: 8,
+    coast: 9,
+    coaster: 9,
+
+    // Install
+    h40l: 10,
+    hoshizaki40: 10,
+    h90: 11,
+    hoshizaki90: 11,
+    h120: 12,
+    hoshizaki120: 12,
+    celli: 13,
+    sct: 14,
+    counter: 14,
+    table: 15,
+
+    // POSM
+    ast: 16,
+    'a-stand': 16,
+    astand: 16,
+    leda2v: 17,
+    leda2l: 18,
+    leda3v: 19,
+    leda3l: 20,
+    leda4v: 21,
+    leda4l: 22,
+    acla5: 23,
+    a5: 23,
+    acla6: 24,
+    a6: 24,
+    mhd: 25,
+    menuholder: 25,
+
+    // OtherALC
+    galf: 26,
+    galr: 27,
+    tend3: 28,
+    tend7: 29,
+    kach: 30,
+    sojy: 31,
+    sojp: 32,
+    sojg: 33,
+    sojf: 34,
+    sojs: 35,
+
+    // Bottle/Cans Beer
+    lb: 36,
+    db: 37,
+    lc: 38,
+    dc: 39,
+    wc: 40,
+    rc: 41,
+    ipac: 42,
+    ptyb: 43,
+    ptyc: 44,
   };
-  const code = codeMap[r];
+  const normalized = r.replace(/\s+/g, '');
+  const code = codeMap[r] !== undefined ? codeMap[r] : codeMap[normalized];
   if (code !== undefined) return { pid: code, c: [], isSupport };
 
   const qs = r.split(/\s+/).filter(Boolean);
@@ -145,7 +246,7 @@ function parse(text) {
   const items = [];
   let q = [];
   for (const t of rest) {
-    const m = t.match(/^([A-Za-zก-๙.]+?)(\d+)$/);
+    const m = t.match(/^([A-Za-zก-๙.-]+?)(\d+)$/);
     if (m) {
       q.push(m[1]);
       items.push({ raw: q.join(' '), q: +m[2] });
