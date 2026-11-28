@@ -13,8 +13,10 @@ const thaiMonthsShort = [
 
 // ต้นทุนต่อหน่วยของสินค้าหมวด Amenity (อิง index ใน catalog.js ชุดใหม่)
 const AMENITY_UNIT_COSTS = {
-  3: 36, // แก้ว (Mug) = 36 บาท
-  4: 46, // แก้ว (Pint) = 46 บาท
+  3: 36,   // แก้ว (Mug) = 36 บาท
+  4: 46,   // แก้ว (Pint) = 46 บาท
+  5: 70,   // เหยือก (Jug) = 70 บาท
+  6: 1800, // ทาวเวอร์ (Tower) = 1,800 บาท
 };
 
 function formatMoney(num) {
@@ -1126,7 +1128,7 @@ function codesMessage() {
     {
       title: `🍻 ${CATS.amenity || 'Amenity'}`,
       color: '#2563EB',
-      body: '• M / Mug / แก้ว → แก้ว (Mug) [36฿]\n• P / Pint → แก้ว (Pint) [46฿]\n• J / Jug / เหยือก → เหยือก (Jug)\n• T / Tower / ทาวเวอร์ → ทาวเวอร์ (Tower)\n• CO / CO2 → CO2 | ICE → ถังน้ำแข็ง\n• Coast → ที่รองแก้ว'
+      body: '• M / Mug / แก้ว → แก้ว (Mug) [36฿]\n• P / Pint → แก้ว (Pint) [46฿]\n• J / Jug / เหยือก → เหยือก (Jug) [70฿]\n• T / Tower / ทาวเวอร์ → ทาวเวอร์ (Tower) [1,800฿]\n• CO / CO2 → CO2 | ICE → ถังน้ำแข็ง\n• Coast → ที่รองแก้ว'
     },
     {
       title: `🛠️ ${CATS.install || 'Install'}`,
