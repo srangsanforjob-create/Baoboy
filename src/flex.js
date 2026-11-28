@@ -304,11 +304,12 @@ function computeCumulativeStats(allOrders) {
       draftTotalQty,
       categoryTotals,
       allItemsTotalQty,
+      grandTotalQty: 0,
       supportTotals,
       supportTotalQty,
       amenityTotals,
       amenityTotalQty,
-      amenityTotalCost,
+      amenityTotalCost
     };
   }
 
@@ -363,7 +364,7 @@ function computeCumulativeStats(allOrders) {
     supportTotalQty,
     amenityTotals,
     amenityTotalQty,
-    amenityTotalCost,
+    amenityTotalCost
   };
 }
 
@@ -440,7 +441,7 @@ function buildRowsFromMap(title, color, totalsObj, totalCount = null, totalLabel
   return rows;
 }
 
-// 2. การ์ดสรุปยอดรายเดือน (แยกหมวดชัดเจน + ปุ่มเปิดการ์ดสรุปรวมสะสมทุกเดือน)
+// 2. การ์ดสรุปยอดรายเดือน (แยกหมวดชัดเจน + ปุ่มดูสรุปรวมสะสมวางถัดจากสรุปรายเดือนทันที)
 function monthsMessage(monthList) {
   const safeList = Array.isArray(monthList) && monthList.length > 0 ? monthList.slice(0, 10) : [['', []]];
 
@@ -648,6 +649,7 @@ function monthsMessage(monthList) {
 
     const monthTitle = formatMonthFull(ym);
 
+    // วางปุ่มดูสรุปรวมสะสมไว้ถัดจากส่วนสรุปรายเดือนทันที (ใน body) เพื่อไม่ให้ต้องเลื่อนผ่านพื้นที่ว่างท้ายการ์ด
     const summaryContents = [
       {
         type: 'separator',
@@ -667,7 +669,25 @@ function monthsMessage(monthList) {
       ...buildRowsFromMap('🍻 4. เบิก Amenity เดือนนี้:', '#2563EB', amenityTotals, amenityTotal, 'รวม Amenity เดือนนี้:'),
       ...buildRowsFromMap('🛠️ 5. อุปกรณ์ติดตั้ง (Install):', '#0F766E', installTotals, installTotal, 'รวม Install:'),
       ...buildRowsFromMap('🪧 6. สื่อส่งเสริมการขาย (POSM):', '#7C3AED', posmTotals, posmTotal, 'รวม POSM:'),
-      ...buildRowsFromMap('🎁 7. ของแถม / Support:', '#D97706', supportTotals, supportTotal, 'รวมของแถม:')
+      ...buildRowsFromMap('🎁 7. ของแถม / Support:', '#D97706', supportTotals, supportTotal, 'รวมของแถม:'),
+      {
+        type: 'box',
+        layout: 'vertical',
+        margin: 'md',
+        contents: [
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#0F172A',
+            height: 'sm',
+            action: {
+              type: 'postback',
+              label: safeLabel('📌 สรุปรวมสะสมทุกเดือน'),
+              data: 'a=cum'
+            }
+          }
+        ]
+      }
     ];
 
     return {
@@ -701,23 +721,6 @@ function monthsMessage(monthList) {
         contents: [
           ...orderBoxes,
           ...summaryContents
-        ]
-      },
-      footer: {
-        type: 'box',
-        layout: 'vertical',
-        contents: [
-          {
-            type: 'button',
-            style: 'primary',
-            color: '#0F172A',
-            height: 'sm',
-            action: {
-              type: 'postback',
-              label: safeLabel('📌 สรุปรวมสะสมทุกเดือน'),
-              data: 'a=cum'
-            }
-          }
         ]
       }
     };
