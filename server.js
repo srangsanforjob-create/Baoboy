@@ -5,7 +5,13 @@ const { createClient } = require('@supabase/supabase-js');
 const db = require('./src/db');
 const { parse } = require('./src/catalog');
 const { resolveMonth, addMonths, mlabel } = require('./src/months');
-const { monthsMessage, confirmMessage, helpMessage, codesMessage } = require('./src/flex');
+const {
+  monthsMessage,
+  cumulativeMessage,
+  confirmMessage,
+  helpMessage,
+  codesMessage,
+} = require('./src/flex');
 
 const config = {
   channelAccessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN,
@@ -124,30 +130,48 @@ async function deletePendingDb(chat, id) {
   }
 }
 
+async function getAllOrdersSafe(chat) {
+  if (typeof db.listAllOrders === 'function') {
+    return db.listAllOrders(chat);
+  }
+  const yms = typeof db.monthsWithData === 'function' ? await db.monthsWithData(chat) : [];
+  const merged = [];
+  for (const ym of yms) {
+    const list = await db.listOrders(chat, ym);
+    if (Array.isArray(list)) merged.push(...list);
+  }
+  return merged;
+}
+
 async function monthMsg(chat, ym) {
-  const [orders, allOrders] = await Promise.all([
-    db.listOrders(chat, ym),
-    typeof db.listAllOrders === 'function' ? db.listAllOrders(chat) : Promise.resolve(null),
-  ]);
-  return monthsMessage([[ym, orders]], allOrders);
+  const orders = await db.listOrders(chat, ym);
+  return monthsMessage([[ym, orders]]);
+}
+
+async function cumulativeMsg(chat) {
+  const allOrders = await getAllOrdersSafe(chat);
+  return cumulativeMessage(allOrders);
 }
 
 async function onSummary(ev, chat, rest) {
   try {
     const yms = typeof db.monthsWithData === 'function' ? await db.monthsWithData(chat) : [];
-    const allOrders = typeof db.listAllOrders === 'function' ? await db.listAllOrders(chat) : null;
 
     if (!rest) {
       if (!yms || !yms.length) return reply(ev.replyToken, [text('ยังไม่มีออเดอร์')]);
       const list = [];
       for (const ym of yms.slice(-12)) list.push([ym, await db.listOrders(chat, ym)]);
-      return reply(ev.replyToken, [monthsMessage(list, allOrders)]);
+      return reply(ev.replyToken, [monthsMessage(list)]);
+    }
+
+    if (/^(?:สะสม|รวมสะสม|ยอดสะสม|cum|cumulative)$/i.test(rest)) {
+      return reply(ev.replyToken, [await cumulativeMsg(chat)]);
     }
 
     const r = resolveMonth(rest, todayYm(), yms);
     if (r.kind === 'ok') {
       const orders = await db.listOrders(chat, r.ym);
-      return reply(ev.replyToken, [monthsMessage([[r.ym, orders]], allOrders)]);
+      return reply(ev.replyToken, [monthsMessage([[r.ym, orders]])]);
     }
     if (r.kind === 'ask') return reply(ev.replyToken, [text('หมายถึงสรุปของเดือนไหนครับ?', r.options.map(ymQuick))]);
 
@@ -164,12 +188,15 @@ async function onText(ev) {
     const rawText = ev.message.text.trim();
     const chat = chatOf(ev.source);
 
-    // ตรวจสอบคำสั่งคู่มือ / รหัสสินค้า
+    // ตรวจสอบคำสั่งคู่มือ / รหัสสินค้า / สรุปสะสม
     if (/^(?:คู่มือ|help|วิธีใช้|คำสั่ง)$/i.test(rawText)) {
       return reply(ev.replyToken, [helpMessage()]);
     }
     if (/^(?:รหัสสินค้า|รหัส|codes?)$/i.test(rawText)) {
       return reply(ev.replyToken, [codesMessage()]);
+    }
+    if (/^(?:สรุปสะสม|ยอดสะสม|สะสม|cum|cumulative)$/i.test(rawText)) {
+      return reply(ev.replyToken, [await cumulativeMsg(chat)]);
     }
 
     // ตรวจสอบคำสั่งสรุป
@@ -255,6 +282,10 @@ async function onPostback(ev) {
 
     if (a === 'codes') {
       return reply(ev.replyToken, [codesMessage()]);
+    }
+
+    if (a === 'cum') {
+      return reply(ev.replyToken, [await cumulativeMsg(chat)]);
     }
 
     if (a === 'status') {
